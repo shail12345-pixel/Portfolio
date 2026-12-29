@@ -38,14 +38,5 @@ export const projects: Project[] = [
     tech: ['AI', 'Web app', 'LaunchX'],
     image: '/projects/agora.png',
   },
-  {
-    name: 'This Website',
-    tag: 'WEB',
-    status: 'Live',
-    description:
-      'The site you’re on. I built it from scratch in React and TypeScript, with no template. The first version had a 3D globe and a plane that flew between my projects. It looked cool, but it didn’t say anything about the work, so I cut it. Simpler turned out better.',
-    tech: ['React', 'TypeScript', 'Vite', 'CSS'],
-    image: '/projects/portfolio.png',
-    github: 'https://github.com/shail12345-pixel/Portfolio',
-  },
+  
 ]
