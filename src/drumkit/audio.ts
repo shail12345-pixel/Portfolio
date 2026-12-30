@@ -3,7 +3,8 @@ import { PIECE_IDS, type PieceId } from './pieces'
 const samples = new Map<PieceId, AudioBuffer>()
 let preloadStarted = false
 let context: AudioContext | null = null
-let master: AudioNode
+let master: GainNode
+let muted = false
 let noise: AudioBuffer
 
 /**
@@ -40,7 +41,9 @@ export function unlockAudio(): AudioContext {
     // The compressor stops loud overlapping hits from clipping
     const compressor = context.createDynamicsCompressor()
     compressor.connect(context.destination)
-    master = compressor
+    master = context.createGain()
+    master.gain.value = muted ? 0 : 1
+    master.connect(compressor)
 
     noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate)
     const data = noise.getChannelData(0)
@@ -52,6 +55,11 @@ export function unlockAudio(): AudioContext {
     context.resume().catch(() => {})
   }
   return context
+}
+
+export function setMuted(value: boolean) {
+  muted = value
+  if (context) master.gain.value = muted ? 0 : 1
 }
 
 /** Every call builds new nodes, so fast repeated hits overlap naturally. */

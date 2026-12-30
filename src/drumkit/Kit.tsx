@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { MeshStandardMaterial } from 'three'
 import type { ThreeEvent } from '@react-three/fiber'
+import { chrome, hickory } from './materials'
 import type { PieceId } from './pieces'
-import { Cymbal, Drum, HiHat, Rod, Stand, type Vec3 } from './parts'
+import { Cymbal, Drum, Foot, HiHat, Rod, Stand, type Vec3 } from './parts'
 
 export type KitProps = {
   /** How many times each piece has been hit. A change starts its animation. */
@@ -12,8 +12,6 @@ export type KitProps = {
   onHover: (id: PieceId) => void
   onUnhover: (id: PieceId) => void
 }
-
-const hickory = new MeshStandardMaterial({ color: '#d3a870', roughness: 0.6 })
 
 /**
  * The whole kit, laid out from the drummer's seat. One unit is about a foot,
@@ -77,13 +75,12 @@ export default function Kit({ hits, hovered, onHit, onHover, onUnhover }: KitPro
           <Rod from={[-0.8, 0.6, -0.4]} to={[-1.15, 0.03, -0.7]} />
           <Rod from={[0.8, 0.6, -0.4]} to={[1.15, 0.03, -0.7]} />
           {/* Pedal and beater */}
-          <mesh position={[0, 0.1, 1.15]} rotation-x={0.16} castShadow>
+          <mesh position={[0, 0.1, 1.15]} rotation-x={0.16} material={chrome} castShadow>
             <boxGeometry args={[0.26, 0.04, 0.75]} />
-            <meshStandardMaterial color="#8d8a86" metalness={0.9} roughness={0.4} />
           </mesh>
           <Rod from={[0, 0.15, 0.85]} to={[0, 0.85, 0.95]} radius={0.02} />
           <mesh position={[0, 0.88, 0.93]} castShadow>
-            <sphereGeometry args={[0.09, 14, 10]} />
+            <sphereGeometry args={[0.09, 32, 24]} />
             <meshStandardMaterial color="#cfc7b8" roughness={0.9} />
           </mesh>
         </>,
@@ -115,12 +112,17 @@ export default function Kit({ hits, hovered, onHit, onHover, onUnhover }: KitPro
         [1.45, 0, 0.5],
         <>
           <group position-y={1.4}>
-            <Drum radius={0.7} depth={1.3} headColor="#070708" lugs={8} {...state('floortom')} />
+            <Drum radius={0.7} depth={1.3} head="black" lugs={8} {...state('floortom')} />
           </group>
           {[0.5, 2.6, 4.7].map((angle) => {
             const x = Math.cos(angle) * 0.77
             const z = Math.sin(angle) * 0.77
-            return <Rod key={angle} from={[x, 1.5, z]} to={[x, 0.02, z]} />
+            return (
+              <group key={angle}>
+                <Rod from={[x, 1.5, z]} to={[x, 0.04, z]} />
+                <Foot position={[x, 0.04, z]} />
+              </group>
+            )
           })}
           <Stick from={[-0.5, 2.12, 0.42]} to={[0.42, 2.12, -0.5]} />
           <Stick from={[-0.24, 2.12, 0.6]} to={[0.5, 2.12, -0.36]} />
@@ -146,7 +148,7 @@ function Stick({ from, to }: { from: Vec3; to: Vec3 }) {
     <group>
       <Rod from={from} to={to} radius={0.026} material={hickory} />
       <mesh position={to} material={hickory} castShadow>
-        <sphereGeometry args={[0.038, 10, 8]} />
+        <sphereGeometry args={[0.038, 20, 16]} />
       </mesh>
     </group>
   )

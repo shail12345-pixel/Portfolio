@@ -1,32 +1,22 @@
-import { useRef } from 'react'
-import { DoubleSide, MeshStandardMaterial, Vector3, type Group } from 'three'
+import { useMemo, useRef } from 'react'
+import {
+  LatheGeometry,
+  Vector2,
+  Vector3,
+  type Group,
+  type MeshStandardMaterial,
+} from 'three'
+import { Select } from '@react-three/postprocessing'
 import { useHitAnimation } from './hooks'
+import { blackHead, brass, chrome, lacquer, rubber, whiteHead } from './materials'
 
 export type Vec3 = [number, number, number]
 
 /** What every hittable part needs to know */
 export type HitState = {
   hits: number
+  /** Adds the piece to the outline effect in Effects.tsx */
   highlighted: boolean
-}
-
-const BURGUNDY = '#6b1f2a'
-const BRASS = '#c9a24a'
-
-const chrome = new MeshStandardMaterial({
-  color: '#d9d6d2',
-  metalness: 1,
-  roughness: 0.22,
-})
-
-const DRUM_SPRING = { decay: 11, speed: 34 }
-const CYMBAL_SPRING = { decay: 2.4, speed: 11 }
-
-function glow(highlighted: boolean) {
-  return {
-    emissive: '#ff9a4d',
-    emissiveIntensity: highlighted ? 0.16 : 0,
-  }
 }
 
 /* ---------- Hardware ---------- */
@@ -56,25 +46,36 @@ export function Rod({ from, to, radius = 0.03, material = chrome }: RodProps) {
       material={material}
       castShadow
     >
-      <cylinderGeometry args={[radius, radius, length, 10]} />
+      <cylinderGeometry args={[radius, radius, length, 20]} />
+    </mesh>
+  )
+}
+
+/** The black rubber tip at the end of a leg */
+export function Foot({ position }: { position: Vec3 }) {
+  return (
+    <mesh position={position} material={rubber}>
+      <sphereGeometry args={[0.05, 16, 12]} />
     </mesh>
   )
 }
 
 /** An upright pole on three splayed feet, standing on the floor */
 export function Stand({ height, spread = 0.6 }: { height: number; spread?: number }) {
+  const collarAt = Math.min(1.5, height * 0.6)
   return (
     <group>
-      <Rod from={[0, 0.15, 0]} to={[0, height, 0]} />
+      <Rod from={[0, 0.15, 0]} to={[0, collarAt, 0]} radius={0.04} />
+      <Rod from={[0, collarAt, 0]} to={[0, height, 0]} radius={0.026} />
+      <Rod from={[0, collarAt - 0.06, 0]} to={[0, collarAt + 0.06, 0]} radius={0.06} />
       {[0, 1, 2].map((i) => {
         const angle = (i / 3) * Math.PI * 2 + Math.PI / 6
+        const foot: Vec3 = [Math.cos(angle) * spread, 0.04, Math.sin(angle) * spread]
         return (
-          <Rod
-            key={i}
-            from={[0, 0.75, 0]}
-            to={[Math.cos(angle) * spread, 0.03, Math.sin(angle) * spread]}
-            radius={0.024}
-          />
+          <group key={i}>
+            <Rod from={[0, 0.75, 0]} to={foot} radius={0.024} />
+            <Foot position={foot} />
+          </group>
         )
       })}
     </group>
@@ -83,10 +84,29 @@ export function Stand({ height, spread = 0.6 }: { height: number; spread?: numbe
 
 /* ---------- Drum ---------- */
 
+/** A ring with rounded edges, spun from a small rounded-rectangle profile */
+function hoopGeometry(radius: number, width: number, height: number) {
+  const bevel = Math.min(width, height) * 0.4
+  const corners = [
+    [radius + width - bevel, -height / 2 + bevel, -Math.PI / 2],
+    [radius + width - bevel, height / 2 - bevel, 0],
+    [radius + bevel, height / 2 - bevel, Math.PI / 2],
+    [radius + bevel, -height / 2 + bevel, Math.PI],
+  ]
+  const profile = corners.flatMap(([x, y, startAngle]) =>
+    [0, 1, 2, 3, 4].map((step) => {
+      const angle = startAngle + (step / 4) * (Math.PI / 2)
+      return new Vector2(x + Math.cos(angle) * bevel, y + Math.sin(angle) * bevel)
+    }),
+  )
+  profile.push(profile[0].clone())
+  return new LatheGeometry(profile, 96)
+}
+
 type DrumProps = HitState & {
   radius: number
   depth: number
-  headColor?: string
+  head?: 'white' | 'black'
   /** The kick has wide painted hoops, the others have chrome ones */
   woodHoops?: boolean
   lugs?: number
@@ -96,135 +116,134 @@ type DrumProps = HitState & {
 export function Drum({
   radius,
   depth,
-  headColor = '#efeae0',
+  head = 'white',
   woodHoops = false,
   lugs = 6,
   hits,
   highlighted,
 }: DrumProps) {
-  const head = useRef<Group>(null)
+  const headRef = useRef<Group>(null)
 
   useHitAnimation(hits, DRUM_SPRING, (amount) => {
-    if (head.current) head.current.position.y = -0.09 * amount
+    if (headRef.current) headRef.current.position.y = -0.09 * amount
   })
 
-  const hoopWidth = woodHoops ? 0.05 : 0.03
+  const hoop = useMemo(
+    () => hoopGeometry(radius - 0.01, woodHoops ? 0.08 : 0.045, woodHoops ? 0.15 : 0.11),
+    [radius, woodHoops],
+  )
 
   return (
-    <group>
-      <mesh castShadow receiveShadow>
-        <cylinderGeometry args={[radius, radius, depth, 40, 1, true]} />
-        <meshStandardMaterial
-          color={BURGUNDY}
-          roughness={0.28}
-          metalness={0.15}
-          side={DoubleSide}
-          {...glow(highlighted)}
-        />
+    <Select enabled={highlighted}>
+      <mesh material={lacquer} castShadow receiveShadow>
+        <cylinderGeometry args={[radius, radius, depth, 96, 1, true]} />
       </mesh>
 
-      <group ref={head}>
-        <mesh position-y={depth / 2} castShadow receiveShadow>
-          <cylinderGeometry args={[radius * 0.985, radius * 0.985, 0.02, 40]} />
-          <meshStandardMaterial
-            color={headColor}
-            roughness={0.75}
-            {...glow(highlighted)}
-          />
+      <group ref={headRef}>
+        <mesh
+          position-y={depth / 2}
+          material={head === 'black' ? blackHead : whiteHead}
+          castShadow
+          receiveShadow
+        >
+          <cylinderGeometry args={[radius * 0.985, radius * 0.985, 0.02, 96]} />
         </mesh>
       </group>
 
       {/* Bottom head */}
-      <mesh position-y={-depth / 2 + 0.01}>
-        <cylinderGeometry args={[radius * 0.985, radius * 0.985, 0.02, 40]} />
-        <meshStandardMaterial color="#d8d2c6" roughness={0.7} />
+      <mesh position-y={-depth / 2 + 0.01} material={whiteHead}>
+        <cylinderGeometry args={[radius * 0.985, radius * 0.985, 0.02, 64]} />
       </mesh>
 
       {[1, -1].map((side) => (
         <mesh
           key={side}
-          position-y={(side * depth) / 2}
-          rotation-x={Math.PI / 2}
-          material={woodHoops ? undefined : chrome}
+          geometry={hoop}
+          position-y={side * (depth / 2 - 0.015)}
+          material={woodHoops ? lacquer : chrome}
           castShadow
-        >
-          <torusGeometry args={[radius + 0.01, hoopWidth, 8, 48]} />
-          {woodHoops && <meshStandardMaterial color="#4a141c" roughness={0.35} />}
-        </mesh>
+        />
       ))}
 
       {Array.from({ length: lugs }, (_, i) => {
         const angle = ((i + 0.5) / lugs) * Math.PI * 2
         return (
-          <mesh
+          // A tension rod running hoop to hoop, held by a lug on the shell
+          <group
             key={i}
             position={[Math.cos(angle) * (radius + 0.025), 0, Math.sin(angle) * (radius + 0.025)]}
-            material={chrome}
           >
-            <cylinderGeometry args={[0.018, 0.018, depth * 0.9, 6]} />
-          </mesh>
+            <mesh material={chrome}>
+              <cylinderGeometry args={[0.011, 0.011, depth * 0.94, 12]} />
+            </mesh>
+            <mesh material={chrome} castShadow>
+              <capsuleGeometry args={[0.032, depth * 0.22, 6, 16]} />
+            </mesh>
+          </group>
         )
       })}
-    </group>
+    </Select>
   )
 }
 
 /* ---------- Cymbals ---------- */
 
-type DiscProps = {
-  radius: number
-  highlighted: boolean
-}
-
-/** One brass disc: a very shallow cone with a small bell on top */
-function Disc({ radius, highlighted }: DiscProps) {
-  const material = (
-    <meshStandardMaterial
-      color={BRASS}
-      metalness={0.85}
-      roughness={0.34}
-      {...glow(highlighted)}
-    />
-  )
-  return (
-    <group>
-      <mesh castShadow receiveShadow>
-        <cylinderGeometry args={[radius * 0.2, radius, radius * 0.09, 48]} />
-        {material}
-      </mesh>
-      <mesh position-y={radius * 0.04} scale-y={0.5} castShadow>
-        <sphereGeometry args={[radius * 0.2, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        {material}
-      </mesh>
-    </group>
-  )
+/** Spins a cymbal's side view: a raised bell easing into a shallow bow */
+function cymbalGeometry(radius: number) {
+  const steps = 48
+  const bell = 0.2
+  const surface = Array.from({ length: steps + 1 }, (_, i) => {
+    const r = i / steps
+    const bow = 0.06 * (1 - r * r)
+    const dome = r < bell ? 0.035 * (1 + Math.cos((r / bell) * Math.PI)) : 0
+    return new Vector2(r * radius, (bow + dome) * radius)
+  })
+  const underside = surface.map((p) => new Vector2(p.x, p.y - 0.014))
+  return new LatheGeometry([...underside, ...surface.reverse()], 128)
 }
 
 /** A single cymbal that rocks on its stand when hit */
 export function Cymbal({ radius, hits, highlighted }: HitState & { radius: number }) {
   const disc = useRef<Group>(null)
+  const geometry = useMemo(() => cymbalGeometry(radius), [radius])
 
   useHitAnimation(hits, CYMBAL_SPRING, (amount) => {
     disc.current?.rotation.set(0.26 * amount, 0, 0.09 * amount)
   })
 
   return (
-    <group ref={disc}>
-      <Disc radius={radius} highlighted={highlighted} />
-    </group>
+    <Select enabled={highlighted}>
+      <group ref={disc}>
+        <mesh geometry={geometry} material={brass} castShadow receiveShadow />
+        {/* Felt washer and wing nut */}
+        <mesh position-y={radius * 0.13 + 0.025} material={rubber}>
+          <cylinderGeometry args={[0.06, 0.06, 0.05, 24]} />
+        </mesh>
+      </group>
+    </Select>
   )
 }
 
 /** Two facing cymbals. The top one rocks, the bottom one stays put. */
 export function HiHat({ radius, hits, highlighted }: HitState & { radius: number }) {
+  const geometry = useMemo(() => cymbalGeometry(radius), [radius])
   return (
     <group>
-      <group position-y={0.09}>
+      <group position-y={0.05}>
         <Cymbal radius={radius} hits={hits} highlighted={highlighted} />
       </group>
-      <group position-y={-0.04} rotation-x={Math.PI}>
-        <Disc radius={radius} highlighted={highlighted} />
-      </group>
+      <Select enabled={highlighted}>
+        <mesh
+          geometry={geometry}
+          material={brass}
+          rotation-x={Math.PI}
+          castShadow
+          receiveShadow
+        />
+      </Select>
     </group>
   )
 }
+
+const DRUM_SPRING = { decay: 11, speed: 34 }
+const CYMBAL_SPRING = { decay: 2.4, speed: 11 }
