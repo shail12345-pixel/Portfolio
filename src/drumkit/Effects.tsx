@@ -16,22 +16,22 @@ const OUTLINE_STRENGTH = 2.2
 
 type EffectsProps = {
   quality: Quality
-  hovering: boolean
+  glowing: boolean
 }
 
 /**
  * Camera-style finishing touches. Low quality smooths edges with fewer samples.
  */
-export default function Effects({ quality, hovering }: EffectsProps) {
+export default function Effects({ quality, glowing }: EffectsProps) {
   const outline = useRef<OutlineEffect>(null)
   const invalidate = useThree((state) => state.invalidate)
 
-  useEffect(() => invalidate(), [hovering, invalidate])
+  useEffect(() => invalidate(), [glowing, invalidate])
 
   // Fades the outline of the selected piece (see parts.tsx) in and out
   useFrame((_, delta) => {
     if (!outline.current) return
-    const target = hovering ? OUTLINE_STRENGTH : 0
+    const target = glowing ? OUTLINE_STRENGTH : 0
     const step = Math.min(delta, 1 / 20)
     if (easing.damp(outline.current, 'edgeStrength', target, BEAT_S / 8, step)) invalidate()
   })

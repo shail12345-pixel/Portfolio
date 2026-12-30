@@ -1,17 +1,28 @@
 import { ExtrudeGeometry, MeshLambertMaterial, Path, Shape, ShapeGeometry } from 'three'
-import { DOORWAY, LAMP, ROOM } from './layout'
-import { rubber } from './materials'
-import type { Vec3 } from './parts'
+import { Select } from '@react-three/postprocessing'
+import { DOOR, FRAME, LAMP, ROOM, THRONE } from './layout'
+import { chrome, rubber } from './materials'
+import type { ObjectId } from './objects'
+import { Rod, Foot, type Vec3 } from './parts'
 import { floorboards, rugGrain, wallShade } from './textures'
 import { color } from './tokens'
 
-export default function Room() {
+/** The object with a glowing edge gets `outlined`, as the drums do in Kit.tsx */
+export default function Room({ outlined }: { outlined: ObjectId | null }) {
   return (
     <group>
       <Shell />
       <Rug />
-      <PictureFrame />
+      <Select enabled={outlined === 'frame'}>
+        <PictureFrame />
+      </Select>
       <Doorway />
+      <Select enabled={outlined === 'door'}>
+        <Door />
+      </Select>
+      <Select enabled={outlined === 'throne'}>
+        <Throne />
+      </Select>
       <Lamp />
     </group>
   )
@@ -86,15 +97,31 @@ function Skirting({ position, size }: { position: Vec3; size: Vec3 }) {
 
 /* ---------- Things in the room ---------- */
 
-const darkWood = new MeshLambertMaterial({ color: color.charcoal })
+/** The lamp barely reaches this side, so it makes up a little of its own light */
+const nearWall = new MeshLambertMaterial({
+  color: color.wallSlate,
+  emissive: color.wallSlate,
+  emissiveIntensity: 0.32,
+})
+const doorTrim = new MeshLambertMaterial({
+  color: color.hickory,
+  emissive: color.hickory,
+  emissiveIntensity: 0.05,
+})
+/** Darker than its frame, or a surface this big takes over the view */
+const doorLeaf = new MeshLambertMaterial({
+  color: color.floor,
+  emissive: color.hickory,
+  emissiveIntensity: 0.05,
+})
 const frameWood = new MeshLambertMaterial({ color: color.hickory })
-const FRAME = { width: 2.3, height: 1.7, border: 0.12 }
 
-/** Empty for now. It hangs in view of the throne, ready to become clickable. */
+/** Empty for now. It hangs in view of the throne. */
 function PictureFrame() {
-  const { width, height, border } = FRAME
+  const { x, y, width, height } = FRAME
+  const border = 0.12
   return (
-    <group name="picture-frame" position={[-2.7, 4.35, ROOM.back + 0.06]}>
+    <group name="picture-frame" position={[x, y, ROOM.back + 0.06]}>
       <mesh>
         <planeGeometry args={[width, height]} />
         <meshLambertMaterial color={color.charcoal} />
@@ -129,30 +156,74 @@ function Lamp() {
   )
 }
 
-const DOOR_WIDTH = 3.4
-const DOOR_HEIGHT = 7.6
-
-/** The near wall, with an opening to look through on the start screen */
+/** The near wall, with the opening they start in */
 function Doorway() {
-  const side = DOOR_WIDTH / 2
+  const { x, width, height } = DOOR
+  const side = width / 2
   return (
-    <group position={[DOORWAY.x, 0, DOORWAY.z]}>
+    <group position={[x, 0, ROOM.front]}>
       {[-1, 1].map((direction) => (
-        <group key={direction}>
-          <mesh position={[direction * (side + 7), 5, 0]} material={plainWall}>
-            <boxGeometry args={[14, 10, 0.5]} />
-          </mesh>
-          <mesh position={[direction * (side + 0.02), DOOR_HEIGHT / 2, 0]} material={darkWood}>
-            <boxGeometry args={[0.16, DOOR_HEIGHT, 0.64]} />
-          </mesh>
-        </group>
+        <mesh key={direction} position={[direction * (side + 7), 5, 0]} material={nearWall}>
+          <boxGeometry args={[14, 10, 0.5]} />
+        </mesh>
       ))}
-      <mesh position={[0, DOOR_HEIGHT + 1.2, 0]} material={plainWall}>
-        <boxGeometry args={[DOOR_WIDTH, 2.4, 0.5]} />
+      <mesh position={[0, height + 1.2, 0]} material={nearWall}>
+        <boxGeometry args={[width, 2.4, 0.5]} />
       </mesh>
-      <mesh position={[0, DOOR_HEIGHT, 0]} material={darkWood}>
-        <boxGeometry args={[DOOR_WIDTH + 0.2, 0.16, 0.64]} />
+    </group>
+  )
+}
+
+/** The frame around the opening, and the door itself, standing open */
+function Door() {
+  const { x, width, height, leaf } = DOOR
+  return (
+    <group>
+      <group position={[x, 0, ROOM.front]}>
+        {[-1, 1].map((direction) => (
+          <mesh
+            key={direction}
+            position={[direction * (width / 2 + 0.02), height / 2, 0]}
+            material={doorTrim}
+          >
+            <boxGeometry args={[0.16, height, 0.64]} />
+          </mesh>
+        ))}
+        <mesh position={[0, height, 0]} material={doorTrim}>
+          <boxGeometry args={[width + 0.2, 0.16, 0.64]} />
+        </mesh>
+      </group>
+      <group position={[leaf.x, height / 2, leaf.z]} rotation-y={leaf.turn}>
+        <mesh material={doorLeaf}>
+          <boxGeometry args={[width - 0.1, height - 0.15, 0.12]} />
+        </mesh>
+        <mesh position={[width / 2 - 0.35, -0.5, -0.15]} material={chrome}>
+          <sphereGeometry args={[0.09, 24, 16]} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/** A round padded seat on three legs */
+function Throne() {
+  const { x, z, radius, height } = THRONE
+  const seat = 0.3
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position-y={height - seat / 2} material={rubber} castShadow receiveShadow>
+        <cylinderGeometry args={[radius, radius * 0.94, seat, 48]} />
       </mesh>
+      <Rod from={[0, 0.35, 0]} to={[0, height - seat, 0]} radius={0.05} />
+      {[0.5, 2.6, 4.7].map((angle) => {
+        const foot: Vec3 = [Math.cos(angle) * 0.6, 0.04, Math.sin(angle) * 0.6]
+        return (
+          <group key={angle}>
+            <Rod from={[0, 0.85, 0]} to={foot} />
+            <Foot position={foot} />
+          </group>
+        )
+      })}
     </group>
   )
 }

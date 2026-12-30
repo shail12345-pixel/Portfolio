@@ -2,37 +2,33 @@ import type { MouseEvent } from 'react'
 import Fade from './Fade'
 import { isTouch } from './quality'
 
-/** start: at the door. walk: on the way in. seated: the kit is playable. */
-export type Stage = 'start' | 'walk' | 'seated'
-
 type IntroProps = {
-  stage: Stage
-  walking: boolean
-  /** They've been to the kit before, so offer to go straight there */
+  show: boolean
+  /** They've been in before, so offer to go straight to the kit */
   returning: boolean
-  onWalk: () => void
+  onEnter: () => void
   onSkip: () => void
 }
 
 /**
- * Covers the whole screen until the visitor sits down, so a click anywhere
- * walks forward and can't hit a drum by accident.
+ * The start screen, seen from the doorway. It covers everything, so a click
+ * anywhere steps inside and can't open something by accident.
  */
-export default function Intro({ stage, walking, returning, onWalk, onSkip }: IntroProps) {
+export default function Intro({ show, returning, onEnter, onSkip }: IntroProps) {
   const skip = (event: MouseEvent) => {
     event.stopPropagation()
     onSkip()
   }
 
   return (
-    <div className="dk-intro" data-active={stage !== 'seated'} onClick={onWalk}>
-      <Fade show={stage === 'start'} className="dk-title">
+    <div className="dk-intro" data-active={show} onClick={onEnter}>
+      <Fade show={show} className="dk-title">
         <h1>Sahil Indoria</h1>
         <p>Student developer. Drummer.</p>
         <div className="dk-list">
           {/* The click bubbles up to the full-screen handler above */}
           <button className="dk-item" data-current>
-            {isTouch ? 'Tap to walk in' : 'Press W or click to walk in'}
+            {isTouch ? 'Tap to step inside' : 'Click to step inside'}
           </button>
           {returning && (
             <button className="dk-item" onClick={skip}>
@@ -43,13 +39,6 @@ export default function Intro({ stage, walking, returning, onWalk, onSkip }: Int
             Skip to classic site
           </a>
         </div>
-      </Fade>
-
-      <Fade show={stage === 'walk' && !walking} className="dk-hint">
-        <p>{isTouch ? 'Tap to keep walking' : 'Hold W or click to keep walking'}</p>
-      </Fade>
-      <Fade show={stage === 'walk'} className="dk-skip">
-        <button onClick={skip}>Skip intro</button>
       </Fade>
     </div>
   )

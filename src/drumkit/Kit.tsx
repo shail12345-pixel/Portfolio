@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import { castMetal, hickory } from './materials'
+import type { ObjectId } from './objects'
 import type { PieceId } from './pieces'
 import { Cymbal, Drum, Foot, HiHat, Rod, Stand, type Vec3 } from './parts'
 import { color } from './tokens'
@@ -9,7 +10,9 @@ export type KitProps = {
   /** How many times each piece has been hit. A change starts its animation. */
   hits: Record<PieceId, number>
   /** The piece with a glowing edge */
-  outlined: PieceId | null
+  outlined: ObjectId | null
+  /** False on foot, where a click means something else. See CameraRig.tsx. */
+  playable: boolean
   onHit: (id: PieceId) => void
   onHover: (id: PieceId) => void
   onUnhover: (id: PieceId) => void
@@ -22,7 +25,14 @@ const RIDE_SWING = { swingsPerBeat: 1, settleBeats: 4 }
  * The whole kit, laid out from the drummer's seat. One unit is about a foot,
  * +X is the drummer's right and +Z points back towards the throne.
  */
-export default function Kit({ hits, outlined, onHit, onHover, onUnhover }: KitProps) {
+export default function Kit({
+  hits,
+  outlined,
+  playable,
+  onHit,
+  onHover,
+  onUnhover,
+}: KitProps) {
   const state = (id: PieceId) => ({ hits: hits[id], highlighted: outlined === id })
 
   /** Makes everything inside it count as one clickable piece */
@@ -31,13 +41,13 @@ export default function Kit({ hits, outlined, onHit, onHover, onUnhover }: KitPr
       position={position}
       // Pointer down rather than click, so the sound lands with the finger
       onPointerDown={(event: ThreeEvent<PointerEvent>) => {
-        if (event.button !== 0) return
+        if (!playable || event.button !== 0) return
         event.stopPropagation()
         onHit(id)
       }}
       onPointerOver={(event: ThreeEvent<PointerEvent>) => {
         event.stopPropagation()
-        if (event.pointerType !== 'touch') onHover(id)
+        if (playable && event.pointerType !== 'touch') onHover(id)
       }}
       onPointerOut={() => onUnhover(id)}
     >

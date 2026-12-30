@@ -1,17 +1,45 @@
+import type { MouseEvent } from 'react'
 import Fade from './Fade'
+import { SECTIONS, SECTION_IDS, type SectionId } from './sections'
 
 type HudProps = {
   /** Hidden on the start screen, which already shows the name large */
   showName: boolean
+  section: SectionId | null
+  onOpen: (section: SectionId) => void
   onPause: () => void
 }
 
-export default function Hud({ showName, onPause }: HudProps) {
+export default function Hud({ showName, section, onOpen, onPause }: HudProps) {
+  // Real links, so they can also be copied or opened in a new tab
+  const open = (event: MouseEvent, id: SectionId) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    if (id !== section) onOpen(id)
+  }
+
   return (
     <header className="dk-hud">
-      <Fade show={showName}>
+      <Fade show={showName} className="dk-name-fade">
         <h1 className="dk-name">Sahil Indoria</h1>
       </Fade>
+      <nav className="dk-nav" aria-label="Sections">
+        {SECTION_IDS.map((id) => {
+          const { nav } = SECTIONS[id]
+          return (
+            nav && (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={id === section ? 'true' : undefined}
+                onClick={(event) => open(event, id)}
+              >
+                {nav}
+              </a>
+            )
+          )
+        })}
+      </nav>
       <nav className="dk-icons" aria-label="Contact and menu">
         <a href="mailto:sahil.indoria@gmail.com" aria-label="Email Sahil">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">

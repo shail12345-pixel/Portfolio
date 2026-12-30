@@ -9,12 +9,15 @@ type PauseMenuProps = {
 }
 
 const CONTROLS = [
+  { action: 'Look', keys: 'Click, then mouse' },
+  { action: 'Walk', keys: 'WASD or arrows' },
+  { action: 'Open', keys: 'Click or E' },
+  { action: 'Sit or stand', keys: 'E at the throne' },
   ...PIECE_IDS.map((id) => {
     const { name, key } = PIECES[id]
     return { action: name, keys: key === ' ' ? 'Space' : key.toUpperCase() }
   }),
-  { action: 'Walk', keys: 'W or up arrow' },
-  { action: 'Pause', keys: 'Esc' },
+  { action: 'Pause', keys: 'Esc, or twice while looking' },
 ]
 
 /**

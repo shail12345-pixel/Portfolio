@@ -1,19 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { playSound, preloadSounds, setMuted, unlockAudio } from './audio'
 import Fade from './Fade'
+import FocusCard from './FocusCard'
 import Hud from './Hud'
-import Intro, { type Stage } from './Intro'
+import Intro from './Intro'
+import { isMoveKey } from './moves'
+import { isPiece, OBJECTS, type ObjectId } from './objects'
 import PauseMenu from './PauseMenu'
 import { PIECES, PIECE_IDS, type PieceId } from './pieces'
+import { lockPointer, usePointerLocked } from './pointerLock'
 import { isTouch } from './quality'
+import type { SectionId } from './sections'
 import { BEAT, cssTokens } from './tokens'
+import { useSection } from './useSection'
 import { hasVisited, rememberVisit } from './visited'
 import './drumkit.css'
 
 // three.js is large, so the start screen's text shows while it downloads
 const Scene = lazy(() => import('./Scene'))
 
-/** Labels take half a beat to appear, then stay for two */
+/** Labels take half a beat to open up, then stay for two */
 const LABEL_MS = BEAT * 2.5
 
 const NO_HITS = Object.fromEntries(PIECE_IDS.map((id) => [id, 0])) as Record<
@@ -21,37 +27,82 @@ const NO_HITS = Object.fromEntries(PIECE_IDS.map((id) => [id, 0])) as Record<
   number
 >
 
-const isWalkKey = (key: string) => key === 'w' || key === 'arrowup'
-
 export default function DrumKit() {
-  const [stage, setStage] = useState<Stage>('start')
-  const [walking, setWalking] = useState(false)
-  const [returning] = useState(hasVisited)
+  const { open, openSection, closeSection } = useSection()
+  // A link to a section skips the start screen
+  const [started, setStarted] = useState(open !== null)
+  const [seated, setSeated] = useState(false)
   const [paused, setPaused] = useState(false)
   const [soundOn, setSoundOn] = useState(true)
+  const [returning] = useState(hasVisited)
+  const locked = usePointerLocked()
+
+  const [aimed, setAimed] = useState<ObjectId | null>(null)
+  const [nearThrone, setNearThrone] = useState(false)
 
   const [hits, setHits] = useState(NO_HITS)
   const [hovered, setHovered] = useState<PieceId | null>(null)
   // A new object per hit, so hitting the same piece again restarts the timer
   const [lastHit, setLastHit] = useState<{ id: PieceId } | null>(null)
 
-  const walk = useCallback(() => {
-    unlockAudio()
-    setStage((current) => (current === 'start' ? 'walk' : current))
-    setWalking(true)
-  }, [])
+  const standing = started && !seated && !open
+  // Touch screens have no reticle: you tap the thing itself
+  const aiming = standing && !isTouch
+  const target = aiming ? aimed : null
 
-  const sitDown = useCallback(() => {
+  // Whether they were in mouse-look, to give it back when they return
+  const wasLooking = useRef(false)
+  const leaveMouseLook = () => {
+    if (standing) wasLooking.current = locked
+  }
+  const returnToMouseLook = () => {
+    if (wasLooking.current) lockPointer()
+  }
+
+  const enter = () => {
+    unlockAudio()
     rememberVisit()
-    setStage('seated')
-    setWalking(false)
-  }, [])
+    setStarted(true)
+  }
 
   const hit = useCallback((id: PieceId) => {
     playSound(id)
     setHits((current) => ({ ...current, [id]: current[id] + 1 }))
     setLastHit({ id })
   }, [])
+
+  const show = (section: SectionId, object?: ObjectId) => {
+    leaveMouseLook()
+    enter()
+    setHovered(null)
+    openSection(section, object)
+  }
+
+  const stepBack = () => {
+    closeSection()
+    setHovered(null)
+    if (!seated) returnToMouseLook()
+  }
+
+  const sit = () => {
+    leaveMouseLook()
+    enter()
+    setSeated(true)
+  }
+
+  const stand = () => {
+    setSeated(false)
+    setHovered(null)
+    returnToMouseLook()
+  }
+
+  const interact = (id: ObjectId) => {
+    if (id === 'throne') return sit()
+    if (id === 'door') return window.location.assign('/classic')
+    if (isPiece(id)) hit(id)
+    const { section } = OBJECTS[id]
+    if (section) show(section, id)
+  }
 
   const toggleSound = () => {
     setMuted(soundOn)
@@ -76,26 +127,42 @@ export default function DrumKit() {
     return () => window.removeEventListener('pointerup', onPointerUp)
   }, [])
 
-  // The window listeners below stay put and read the latest handler from here
+  // The window listener below stays put and reads the latest handler from here
   const onKeyDown = (event: KeyboardEvent) => {
     // Leave held keys and shortcuts such as Ctrl+S alone
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
     const key = event.key.toLowerCase()
 
     if (key === 'escape') {
+      // In mouse-look, Esc belongs to the browser: it brings the cursor back
+      if (locked) return
       // Stops the browser from also closing the menu this just opened
       event.preventDefault()
-      setPaused(!paused)
+      if (open && !paused) stepBack()
+      else setPaused(!paused)
       return
     }
-    if (paused) return
+    if (paused || open) return
 
-    if (stage !== 'seated') {
-      if (isWalkKey(key)) walk()
+    if (!started) {
+      // CameraRig.tsx sees the same key and starts walking
+      if (isMoveKey(event.code)) enter()
       return
     }
+
+    if (key === 'e') {
+      if (seated) stand()
+      // Matches the prompt, which is on screen whenever this applies
+      else if (nearThrone) sit()
+      else if (target) interact(target)
+      return
+    }
+
+    if (!seated) return
+    // Space should still press a button or link that has keyboard focus
+    const onControl = (event.target as Element).closest?.('a, button')
     const id = PIECE_IDS.find((p) => PIECES[p].key === key)
-    if (!id) return
+    if (!id || (key === ' ' && onControl)) return
     event.preventDefault()
     hit(id)
   }
@@ -106,32 +173,33 @@ export default function DrumKit() {
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => latestKeyDown.current(event)
-    const up = (event: KeyboardEvent) => {
-      if (isWalkKey(event.key.toLowerCase())) setWalking(false)
-    }
-    // Switching windows swallows the key release
-    const stop = () => setWalking(false)
     window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    window.addEventListener('blur', stop)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', stop)
-    }
+    return () => window.removeEventListener('keydown', down)
   }, [])
 
-  const seated = stage === 'seated'
+  const atKit = seated && !open
+  const expanded = target ?? (atKit ? (hovered ?? lastHit?.id ?? null) : null)
 
   return (
     <div className="dk" style={cssTokens}>
       <main className="dk-stage">
         <Suspense fallback={null}>
           <Scene
-            camera={{ seated, walking, paused, onSeated: sitDown }}
+            camera={{
+              started,
+              seated,
+              focus: open?.object ?? null,
+              paused,
+              onAim: setAimed,
+              onUse: interact,
+              onNearThrone: setNearThrone,
+              onLookClick: lockPointer,
+            }}
             hits={hits}
-            hovered={hovered}
-            labelled={lastHit?.id ?? null}
+            playable={seated || open !== null}
+            glowing={target ?? hovered}
+            expanded={expanded}
+            showLabels={started && !open}
             onHit={hit}
             onHover={setHovered}
             onUnhover={unhover}
@@ -139,18 +207,53 @@ export default function DrumKit() {
         </Suspense>
       </main>
 
-      <Intro
-        stage={stage}
-        walking={walking}
-        returning={returning}
-        onWalk={walk}
-        onSkip={sitDown}
+      <Hud
+        showName={started}
+        section={open?.section ?? null}
+        onOpen={show}
+        onPause={() => setPaused(true)}
       />
-      <Fade show={seated} className="dk-hint">
+
+      <Intro
+        show={!started}
+        returning={returning}
+        onEnter={() => {
+          enter()
+          if (!isTouch) lockPointer()
+        }}
+        onSkip={sit}
+      />
+
+      <div
+        className="dk-reticle"
+        data-show={aiming}
+        data-aimed={target !== null}
+        aria-hidden="true"
+      />
+      <Fade show={standing && locked} className="dk-banner">
+        <p>Press Esc to show your cursor</p>
+      </Fade>
+
+      <Fade show={standing && !locked} className="dk-hint">
+        <p>
+          {isTouch
+            ? 'Drag to look, tap something to go to it'
+            : 'Click to look around, WASD to walk'}
+        </p>
+      </Fade>
+      <Fade show={atKit} className="dk-hint">
         <p>{isTouch ? 'Tap a drum to play' : 'Play a drum, or use your keyboard'}</p>
       </Fade>
 
-      <Hud showName={stage !== 'start'} onPause={() => setPaused(true)} />
+      {/* Touch screens can't walk to the throne, so they can always sit */}
+      <Fade show={standing && (nearThrone || isTouch)} className="dk-prompt">
+        <button onClick={sit}>{isTouch ? 'Sit at the kit' : 'Press E to sit'}</button>
+      </Fade>
+      <Fade show={atKit} className="dk-prompt">
+        <button onClick={stand}>{isTouch ? 'Stand up' : 'Press E to stand'}</button>
+      </Fade>
+
+      <FocusCard section={open?.section ?? null} onClose={stepBack} />
 
       <PauseMenu
         open={paused}
@@ -161,7 +264,7 @@ export default function DrumKit() {
 
       {/* The same label, for screen readers */}
       <p className="dk-sr-only" role="status">
-        {lastHit && `Open ${PIECES[lastHit.id].section}`}
+        {expanded && `${OBJECTS[expanded].name}: ${OBJECTS[expanded].action}`}
       </p>
     </div>
   )
