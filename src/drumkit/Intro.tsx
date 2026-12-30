@@ -1,8 +1,12 @@
+import type { MouseEvent } from 'react'
+import Fade from './Fade'
 import { isTouch } from './quality'
 
+/** start: at the door. walk: on the way in. seated: the kit is playable. */
+export type Stage = 'start' | 'walk' | 'seated'
+
 type IntroProps = {
-  /** False on the start screen, true once the first step is taken */
-  started: boolean
+  stage: Stage
   walking: boolean
   /** They've been to the kit before, so offer to go straight there */
   returning: boolean
@@ -14,47 +18,39 @@ type IntroProps = {
  * Covers the whole screen until the visitor sits down, so a click anywhere
  * walks forward and can't hit a drum by accident.
  */
-export default function Intro({ started, walking, returning, onWalk, onSkip }: IntroProps) {
-  const skip = (event: React.MouseEvent) => {
+export default function Intro({ stage, walking, returning, onWalk, onSkip }: IntroProps) {
+  const skip = (event: MouseEvent) => {
     event.stopPropagation()
     onSkip()
   }
 
-  if (started) {
-    return (
-      <div className="dk-intro" onClick={onWalk}>
-        {!walking && (
-          <p className="dk-hint">
-            {isTouch ? 'Tap to keep walking' : 'Hold W or click to keep walking'}
-          </p>
-        )}
-        <button className="dk-button dk-skip" onClick={skip}>
-          Skip intro
-        </button>
-      </div>
-    )
-  }
-
   return (
-    <div className="dk-intro" onClick={onWalk}>
-      <div className="dk-title">
+    <div className="dk-intro" data-active={stage !== 'seated'} onClick={onWalk}>
+      <Fade show={stage === 'start'} className="dk-title">
         <h1>Sahil Indoria</h1>
         <p>Student developer. Drummer.</p>
-        <div className="dk-actions">
+        <div className="dk-list">
           {/* The click bubbles up to the full-screen handler above */}
-          <button className="dk-button dk-button-main">
+          <button className="dk-item" data-current>
             {isTouch ? 'Tap to walk in' : 'Press W or click to walk in'}
           </button>
           {returning && (
-            <button className="dk-button" onClick={skip}>
+            <button className="dk-item" onClick={skip}>
               Skip to the kit
             </button>
           )}
+          <a className="dk-item" href="/classic" onClick={(e) => e.stopPropagation()}>
+            Skip to classic site
+          </a>
         </div>
-        <a className="dk-classic-link" href="/classic" onClick={(e) => e.stopPropagation()}>
-          Skip to classic site
-        </a>
-      </div>
+      </Fade>
+
+      <Fade show={stage === 'walk' && !walking} className="dk-hint">
+        <p>{isTouch ? 'Tap to keep walking' : 'Hold W or click to keep walking'}</p>
+      </Fade>
+      <Fade show={stage === 'walk'} className="dk-skip">
+        <button onClick={skip}>Skip intro</button>
+      </Fade>
     </div>
   )
 }

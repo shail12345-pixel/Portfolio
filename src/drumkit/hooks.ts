@@ -1,5 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -12,44 +11,16 @@ export function useReducedMotion() {
   return useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
 }
 
-type Spring = {
-  /** Higher settles sooner */
-  decay: number
-  /** Higher shakes faster */
-  speed: number
-}
-
-/**
- * Runs a decaying shake each time `hits` goes up. `apply` gets a value that
- * swings between about 1 and -1 and ends at exactly 0.
- */
-export function useHitAnimation(
-  hits: number,
-  { decay, speed }: Spring,
-  apply: (amount: number) => void,
-) {
-  const reducedMotion = useReducedMotion()
-  const invalidate = useThree((state) => state.invalidate)
-  const elapsed = useRef<number | null>(null)
+/** Holds on to a value for a moment after it's cleared, so it can fade out */
+export function useLinger<T>(value: T | null, milliseconds: number): T | null {
+  const [kept, setKept] = useState(value)
+  if (value !== null && value !== kept) setKept(value)
 
   useEffect(() => {
-    if (hits === 0 || reducedMotion) return
-    elapsed.current = 0
-    invalidate()
-  }, [hits, reducedMotion, invalidate])
+    if (value !== null) return
+    const timer = setTimeout(() => setKept(null), milliseconds)
+    return () => clearTimeout(timer)
+  }, [value, milliseconds])
 
-  useFrame((_, delta) => {
-    if (elapsed.current === null) return
-    // The canvas sleeps between hits, so the first delta can be huge
-    elapsed.current += Math.min(delta, 1 / 30)
-    const t = elapsed.current
-    const strength = Math.exp(-decay * t)
-    if (strength < 0.01) {
-      elapsed.current = null
-      apply(0)
-    } else {
-      apply(strength * Math.sin(speed * t))
-      invalidate()
-    }
-  })
+  return value ?? kept
 }

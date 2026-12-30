@@ -1,3 +1,5 @@
+import Fade from './Fade'
+
 type HudProps = {
   /** Hidden on the start screen, which already shows the name large */
   showName: boolean
@@ -7,7 +9,9 @@ type HudProps = {
 export default function Hud({ showName, onPause }: HudProps) {
   return (
     <header className="dk-hud">
-      {showName && <h1 className="dk-name">Sahil Indoria</h1>}
+      <Fade show={showName}>
+        <h1 className="dk-name">Sahil Indoria</h1>
+      </Fade>
       <nav className="dk-icons" aria-label="Contact and menu">
         <a href="mailto:sahil.indoria@gmail.com" aria-label="Email Sahil">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">

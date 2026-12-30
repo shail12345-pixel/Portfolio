@@ -1,13 +1,44 @@
+/* Colors, type sizes and the beat come from tokens.ts */
+
 .dk {
-  --dk-room: #070605;
-  --dk-cream: #f3e9da;
-  --dk-brass: #c9a24a;
+  --quiet: color-mix(in srgb, var(--paper) 70%, transparent);
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --edge: clamp(24px, 5vw, 72px);
 
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: var(--dk-room);
-  color: var(--dk-cream);
+  background: var(--night);
+  color: var(--paper);
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  text-align: left;
+}
+
+.dk h1,
+.dk h2 {
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.dk button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dk a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.dk :focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 4px;
 }
 
 .dk-stage {
@@ -18,26 +49,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.dk-hint {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 10;
-  padding: 0 16px max(20px, env(safe-area-inset-bottom));
-  text-align: center;
-  font-size: 15px;
-  text-shadow: 0 1px 6px var(--dk-room);
-  pointer-events: none;
+.dk-canvas {
+  animation: dk-appear calc(var(--beat) * 2) var(--ease) backwards;
 }
 
-.dk-label {
-  padding: 5px 10px;
-  border: 1px solid rgba(201, 162, 74, 0.7);
-  border-radius: 4px;
-  background: rgba(10, 8, 7, 0.72);
-  color: var(--dk-cream);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
+/* Dragging turns the view, so it shouldn't also scroll the page */
+.dk-canvas canvas {
+  touch-action: none;
 }
 
 .dk-sr-only {
@@ -49,6 +67,75 @@
   white-space: nowrap;
 }
 
+/* ---------- Fading in and out ---------- */
+
+@keyframes dk-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dk-sharpen {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+.dk-fade {
+  opacity: 0;
+  filter: blur(8px);
+  visibility: hidden;
+  transition: calc(var(--beat) / 2) var(--ease);
+  transition-property: opacity, filter, visibility;
+}
+
+.dk-fade[data-show='true'] {
+  opacity: 1;
+  filter: none;
+  visibility: visible;
+}
+
+/* ---------- Lists of choices: the start screen and the pause menu ---------- */
+
+.dk-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dk .dk-item {
+  position: relative;
+  padding: 9px 12px 9px 20px;
+  color: var(--quiet);
+  transition: color calc(var(--beat) / 4) var(--ease);
+}
+
+/* A thin brass line marks the current choice */
+.dk-item::before {
+  content: '';
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 2px;
+  background: var(--brass);
+  scale: 1 0;
+  transition: scale calc(var(--beat) / 4) var(--ease);
+}
+
+.dk .dk-item:is(:hover, :focus, [data-current]) {
+  color: var(--paper);
+}
+
+.dk-item:is(:hover, :focus)::before,
+.dk-list:not(:hover, :focus-within) .dk-item[data-current]::before {
+  scale: 1 1;
+}
+
+/* The line is the focus indicator. This one is for high contrast modes. */
+.dk .dk-item:focus-visible {
+  outline-color: transparent;
+}
+
 /* ---------- Intro ---------- */
 
 .dk-intro {
@@ -58,84 +145,53 @@
   cursor: pointer;
 }
 
+.dk-intro[data-active='false'] {
+  pointer-events: none;
+}
+
 .dk-title {
   position: absolute;
-  left: clamp(24px, 6vw, 96px);
-  bottom: clamp(56px, 14vh, 140px);
+  left: var(--edge);
+  bottom: clamp(32px, 9vh, 96px);
 }
 
 .dk-title h1 {
-  font-size: clamp(42px, 6.4vw, 88px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
+  max-width: min-content;
+  font-size: clamp(var(--text-title), 7.6vw, 112px);
+  letter-spacing: -0.035em;
+  line-height: 0.92;
 }
 
 .dk-title p {
-  margin-top: 14px;
-  font-size: clamp(17px, 1.6vw, 21px);
-  color: rgba(243, 233, 218, 0.75);
+  margin: 20px 0 28px;
+  font-size: var(--text-medium);
 }
 
-.dk-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 32px;
+.dk-hint,
+.dk-skip {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 7;
 }
 
-.dk-button {
-  min-height: 44px;
-  padding: 10px 18px;
-  border: 1px solid rgba(243, 233, 218, 0.25);
-  border-radius: 6px;
-  background: rgba(10, 8, 7, 0.6);
-  color: var(--dk-cream);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-
-.dk-button:hover,
-.dk-button-main {
-  border-color: var(--dk-brass);
-}
-
-.dk-button-main:hover {
-  background: rgba(201, 162, 74, 0.16);
-}
-
-.dk-classic-link {
-  display: inline-block;
-  margin-top: 14px;
+.dk-hint {
+  left: max(24px, env(safe-area-inset-left));
   padding: 10px 0;
-  font-size: 14px;
-  color: rgba(243, 233, 218, 0.7);
-  text-underline-offset: 4px;
-}
-
-.dk-classic-link:hover {
-  color: var(--dk-cream);
+  pointer-events: none;
 }
 
 .dk-skip {
-  position: absolute;
-  right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
+  right: max(24px, env(safe-area-inset-right));
 }
 
-.dk :focus-visible {
-  outline: 2px solid var(--dk-brass);
-  outline-offset: 3px;
+.dk-skip button {
+  padding: 10px 0;
+  color: var(--quiet);
+  transition: color calc(var(--beat) / 4) var(--ease);
 }
 
-@media (max-width: 640px) {
-  .dk-title {
-    right: 24px;
-    bottom: max(32px, env(safe-area-inset-bottom));
-  }
+.dk-skip button:is(:hover, :focus-visible) {
+  color: var(--paper);
 }
 
 /* ---------- Heads-up display ---------- */
@@ -146,14 +202,14 @@
   z-index: 10;
   display: flex;
   align-items: center;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    0 max(20px, env(safe-area-inset-left));
+  padding: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left));
   pointer-events: none;
 }
 
 .dk-name {
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--text-body);
+  color: var(--quiet);
 }
 
 .dk-icons {
@@ -162,25 +218,46 @@
   pointer-events: auto;
 }
 
-.dk-icons > * {
+.dk .dk-icons > * {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: rgba(243, 233, 218, 0.8);
-  cursor: pointer;
+  border-radius: 4px;
+  color: var(--quiet);
+  transition: color calc(var(--beat) / 4) var(--ease);
 }
 
-.dk-icons > *:hover {
-  color: var(--dk-brass);
+.dk .dk-icons > *:is(:hover, :focus-visible) {
+  color: var(--paper);
+}
+
+.dk .dk-icons > *:focus-visible {
+  outline-offset: -4px;
 }
 
 .dk-icons svg {
   width: 20px;
   height: 20px;
+}
+
+/* ---------- Drum labels ---------- */
+
+.dk-label {
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--night) 78%, transparent);
+  color: var(--paper);
+  font-size: var(--text-small);
+  white-space: nowrap;
+  animation: dk-sharpen calc(var(--beat) / 2) var(--ease) backwards;
+  transition: calc(var(--beat) / 2) var(--ease);
+  transition-property: opacity, filter;
+}
+
+.dk-label[data-leaving='true'] {
+  opacity: 0;
+  filter: blur(8px);
 }
 
 /* ---------- Pause menu ---------- */
@@ -190,84 +267,104 @@
   max-width: none;
   height: 100dvh;
   max-height: none;
+  padding: 24px var(--edge);
+  overflow-y: auto;
   border: 0;
   background: none;
-  color: var(--dk-cream);
+  color: var(--paper);
+  opacity: 0;
+  pointer-events: none;
+  transition: calc(var(--beat) / 2) var(--ease) allow-discrete;
+  transition-property: opacity, display, overlay;
 }
 
 .dk-menu[open] {
   display: grid;
-  padding: 16px;
-  overflow-y: auto;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .dk-menu::backdrop {
-  background: rgba(5, 4, 3, 0.6);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--night) 72%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  opacity: 0;
+  transition: calc(var(--beat) / 2) var(--ease) allow-discrete;
+  transition-property: opacity, display, overlay;
 }
 
-.dk-panel {
-  width: min(340px, 100%);
-  margin: auto;
-  padding: 28px 16px 16px;
-  border: 1px solid rgba(201, 162, 74, 0.45);
-  border-radius: 8px;
-  background: rgba(14, 11, 10, 0.92);
+.dk-menu[open]::backdrop {
+  opacity: 1;
 }
 
-.dk-panel h2 {
-  margin: 0 12px 16px;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+@starting-style {
+  .dk-menu[open],
+  .dk-menu[open]::backdrop {
+    opacity: 0;
+  }
 }
 
-.dk-item {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  padding: 13px 12px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 17px;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
+.dk-menu-body {
+  align-self: center;
+  justify-self: start;
 }
 
-.dk-item span {
-  color: var(--dk-brass);
+.dk-menu h2 {
+  margin-bottom: 24px;
+  font-size: var(--text-title);
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
-.dk-item:hover,
-.dk-item:focus-visible {
-  background: rgba(201, 162, 74, 0.14);
+.dk .dk-menu .dk-item {
+  padding-block: 7px;
+  font-size: var(--text-large);
+  line-height: 1.25;
 }
 
-.dk .dk-item:focus-visible {
-  outline-offset: -2px;
+/* Title first, then each choice an eighth of a beat after the last */
+.dk-menu[open] :is(h2, .dk-item) {
+  animation: dk-sharpen calc(var(--beat) / 2) var(--ease) backwards;
+  animation-delay: calc(var(--beat) / 8 * var(--i, 0));
 }
+
+.dk-menu .dk-item:nth-child(1) { --i: 1; }
+.dk-menu .dk-item:nth-child(2) { --i: 2; }
+.dk-menu .dk-item:nth-child(3) { --i: 3; }
+.dk-menu .dk-item:nth-child(4) { --i: 4; }
 
 .dk-keys {
-  padding: 6px 12px 8px;
+  width: min(300px, 100%);
+  padding: 12px 0 0 20px;
+  animation: dk-sharpen calc(var(--beat) / 2) var(--ease) backwards;
 }
 
 .dk-keys div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 0;
-  font-size: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  padding: 3px 0;
 }
 
-.dk-keys kbd {
-  padding: 2px 8px;
-  border: 1px solid rgba(243, 233, 218, 0.25);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+.dk-keys dt {
+  color: var(--quiet);
+}
+
+/* ---------- Reduced motion: plain fades, all at once ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-fade,
+  .dk-label[data-leaving='true'] {
+    filter: none;
+  }
+
+  .dk-label,
+  .dk-keys,
+  .dk-menu[open] :is(h2, .dk-item) {
+    animation-name: dk-appear;
+    animation-delay: 0s;
+  }
+
+  .dk-item::before {
+    transition: none;
+  }
 }

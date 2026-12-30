@@ -1,14 +1,16 @@
 import { useMemo, useRef } from 'react'
 import {
   LatheGeometry,
+  RingGeometry,
   Vector2,
   Vector3,
+  type BufferGeometry,
   type Group,
   type MeshStandardMaterial,
 } from 'three'
 import { Select } from '@react-three/postprocessing'
-import { useHitAnimation } from './hooks'
 import { blackHead, brass, chrome, lacquer, rubber, whiteHead } from './materials'
+import { useHitSpring, type Spring } from './springs'
 
 export type Vec3 = [number, number, number]
 
@@ -103,6 +105,31 @@ function hoopGeometry(radius: number, width: number, height: number) {
   return new LatheGeometry(profile, 96)
 }
 
+const DRUM_SPRING = { swingsPerBeat: 5, settleBeats: 1 }
+const RIPPLE_DEPTH = 0.07
+const RIPPLE_WAVES = Math.PI * 2 * 1.2
+
+/** A flat disc with enough rings in it to bend */
+function headGeometry(radius: number) {
+  const geometry = new RingGeometry(0, radius, 72, 16)
+  geometry.rotateX(-Math.PI / 2)
+  return geometry
+}
+
+/** Bends the head into rings that travel outwards and flatten at the rim */
+function ripple(geometry: BufferGeometry, radius: number, spring: Spring) {
+  const { position } = geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const r = Math.hypot(position.getX(i), position.getZ(i)) / radius
+    const wave =
+      spring.position * Math.cos(r * RIPPLE_WAVES) +
+      spring.sway * Math.sin(r * RIPPLE_WAVES)
+    position.setY(i, -RIPPLE_DEPTH * wave * (1 - r * r))
+  }
+  position.needsUpdate = true
+  geometry.computeVertexNormals()
+}
+
 type DrumProps = HitState & {
   radius: number
   depth: number
@@ -122,11 +149,10 @@ export function Drum({
   hits,
   highlighted,
 }: DrumProps) {
-  const headRef = useRef<Group>(null)
+  const headRadius = radius * 0.985
+  const headDisc = useMemo(() => headGeometry(headRadius), [headRadius])
 
-  useHitAnimation(hits, DRUM_SPRING, (amount) => {
-    if (headRef.current) headRef.current.position.y = -0.09 * amount
-  })
+  useHitSpring(hits, DRUM_SPRING, (spring) => ripple(headDisc, headRadius, spring))
 
   const hoop = useMemo(
     () => hoopGeometry(radius - 0.01, woodHoops ? 0.08 : 0.045, woodHoops ? 0.15 : 0.11),
@@ -139,16 +165,12 @@ export function Drum({
         <cylinderGeometry args={[radius, radius, depth, 96, 1, true]} />
       </mesh>
 
-      <group ref={headRef}>
-        <mesh
-          position-y={depth / 2}
-          material={head === 'black' ? blackHead : whiteHead}
-          castShadow
-          receiveShadow
-        >
-          <cylinderGeometry args={[radius * 0.985, radius * 0.985, 0.02, 96]} />
-        </mesh>
-      </group>
+      <mesh
+        geometry={headDisc}
+        position-y={depth / 2 + 0.01}
+        material={head === 'black' ? blackHead : whiteHead}
+        receiveShadow
+      />
 
       {/* Bottom head */}
       <mesh position-y={-depth / 2 + 0.01} material={whiteHead}>
@@ -202,13 +224,21 @@ function cymbalGeometry(radius: number) {
   return new LatheGeometry([...underside, ...surface.reverse()], 128)
 }
 
-/** A single cymbal that rocks on its stand when hit */
-export function Cymbal({ radius, hits, highlighted }: HitState & { radius: number }) {
+const HAT_SWING = { swingsPerBeat: 2, settleBeats: 2 }
+
+type CymbalProps = HitState & {
+  radius: number
+  swing?: typeof HAT_SWING
+}
+
+/** A single cymbal that swings on its stand when hit */
+export function Cymbal({ radius, swing = HAT_SWING, hits, highlighted }: CymbalProps) {
   const disc = useRef<Group>(null)
   const geometry = useMemo(() => cymbalGeometry(radius), [radius])
 
-  useHitAnimation(hits, CYMBAL_SPRING, (amount) => {
-    disc.current?.rotation.set(0.26 * amount, 0, 0.09 * amount)
+  useHitSpring(hits, swing, ({ position, sway }) => {
+    // The second axis moves at twice the rate, so it rolls rather than nods
+    disc.current?.rotation.set(0.24 * position, 0, 0.1 * position * sway)
   })
 
   return (
@@ -244,6 +274,3 @@ export function HiHat({ radius, hits, highlighted }: HitState & { radius: number
     </group>
   )
 }
-
-const DRUM_SPRING = { decay: 11, speed: 34 }
-const CYMBAL_SPRING = { decay: 2.4, speed: 11 }

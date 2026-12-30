@@ -1,24 +1,29 @@
 import type { ReactNode } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
-import { chrome, hickory } from './materials'
+import { castMetal, hickory } from './materials'
 import type { PieceId } from './pieces'
 import { Cymbal, Drum, Foot, HiHat, Rod, Stand, type Vec3 } from './parts'
+import { color } from './tokens'
 
 export type KitProps = {
   /** How many times each piece has been hit. A change starts its animation. */
   hits: Record<PieceId, number>
-  hovered: PieceId | null
+  /** The piece with a glowing edge */
+  outlined: PieceId | null
   onHit: (id: PieceId) => void
   onHover: (id: PieceId) => void
   onUnhover: (id: PieceId) => void
 }
 
+/** Big and slow: one swing per beat, for a full bar */
+const RIDE_SWING = { swingsPerBeat: 1, settleBeats: 4 }
+
 /**
  * The whole kit, laid out from the drummer's seat. One unit is about a foot,
  * +X is the drummer's right and +Z points back towards the throne.
  */
-export default function Kit({ hits, hovered, onHit, onHover, onUnhover }: KitProps) {
-  const state = (id: PieceId) => ({ hits: hits[id], highlighted: hovered === id })
+export default function Kit({ hits, outlined, onHit, onHover, onUnhover }: KitProps) {
+  const state = (id: PieceId) => ({ hits: hits[id], highlighted: outlined === id })
 
   /** Makes everything inside it count as one clickable piece */
   const piece = (id: PieceId, position: Vec3, children: ReactNode) => (
@@ -75,13 +80,13 @@ export default function Kit({ hits, hovered, onHit, onHover, onUnhover }: KitPro
           <Rod from={[-0.8, 0.6, -0.4]} to={[-1.15, 0.03, -0.7]} />
           <Rod from={[0.8, 0.6, -0.4]} to={[1.15, 0.03, -0.7]} />
           {/* Pedal and beater */}
-          <mesh position={[0, 0.1, 1.15]} rotation-x={0.16} material={chrome} castShadow>
+          <mesh position={[0, 0.1, 1.15]} rotation-x={0.16} material={castMetal} castShadow>
             <boxGeometry args={[0.26, 0.04, 0.75]} />
           </mesh>
           <Rod from={[0, 0.15, 0.85]} to={[0, 0.85, 0.95]} radius={0.02} />
           <mesh position={[0, 0.88, 0.93]} castShadow>
             <sphereGeometry args={[0.09, 32, 24]} />
-            <meshStandardMaterial color="#cfc7b8" roughness={0.9} />
+            <meshStandardMaterial color={color.drumHead} roughness={0.9} />
           </mesh>
         </>,
       )}
@@ -135,7 +140,7 @@ export default function Kit({ hits, hovered, onHit, onHover, onUnhover }: KitPro
         <>
           <Stand height={3.12} spread={0.75} />
           <group position-y={3} rotation={[0.3, 0, 0.16]}>
-            <Cymbal radius={0.9} {...state('ride')} />
+            <Cymbal radius={0.9} swing={RIDE_SWING} {...state('ride')} />
           </group>
         </>,
       )}

@@ -1,25 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { playSound, preloadSounds, setMuted, unlockAudio } from './audio'
+import Fade from './Fade'
 import Hud from './Hud'
-import Intro from './Intro'
+import Intro, { type Stage } from './Intro'
 import PauseMenu from './PauseMenu'
 import { PIECES, PIECE_IDS, type PieceId } from './pieces'
 import { isTouch } from './quality'
+import { BEAT, cssTokens } from './tokens'
 import { hasVisited, rememberVisit } from './visited'
 import './drumkit.css'
 
 // three.js is large, so the start screen's text shows while it downloads
 const Scene = lazy(() => import('./Scene'))
 
-const LABEL_MS = 1500
+/** Labels take half a beat to appear, then stay for two */
+const LABEL_MS = BEAT * 2.5
 
 const NO_HITS = Object.fromEntries(PIECE_IDS.map((id) => [id, 0])) as Record<
   PieceId,
   number
 >
-
-/** start: at the door. walk: on the way in. seated: the kit is playable. */
-type Stage = 'start' | 'walk' | 'seated'
 
 const isWalkKey = (key: string) => key === 'w' || key === 'arrowup'
 
@@ -124,7 +124,7 @@ export default function DrumKit() {
   const seated = stage === 'seated'
 
   return (
-    <div className="dk">
+    <div className="dk" style={cssTokens}>
       <main className="dk-stage">
         <Suspense fallback={null}>
           <Scene
@@ -139,33 +139,29 @@ export default function DrumKit() {
         </Suspense>
       </main>
 
-      {seated ? (
-        <p className="dk-hint">
-          {isTouch ? 'Tap a drum to play' : 'Play a drum, or use your keyboard'}
-        </p>
-      ) : (
-        <Intro
-          started={stage === 'walk'}
-          walking={walking}
-          returning={returning}
-          onWalk={walk}
-          onSkip={sitDown}
-        />
-      )}
+      <Intro
+        stage={stage}
+        walking={walking}
+        returning={returning}
+        onWalk={walk}
+        onSkip={sitDown}
+      />
+      <Fade show={seated} className="dk-hint">
+        <p>{isTouch ? 'Tap a drum to play' : 'Play a drum, or use your keyboard'}</p>
+      </Fade>
 
       <Hud showName={stage !== 'start'} onPause={() => setPaused(true)} />
 
-      {paused && (
-        <PauseMenu
-          soundOn={soundOn}
-          onToggleSound={toggleSound}
-          onClose={() => setPaused(false)}
-        />
-      )}
+      <PauseMenu
+        open={paused}
+        soundOn={soundOn}
+        onToggleSound={toggleSound}
+        onClose={() => setPaused(false)}
+      />
 
       {/* The same label, for screen readers */}
       <p className="dk-sr-only" role="status">
-        {lastHit && PIECES[lastHit.id].section}
+        {lastHit && `Open ${PIECES[lastHit.id].section}`}
       </p>
     </div>
   )

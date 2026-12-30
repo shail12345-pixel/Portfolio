@@ -1,38 +1,57 @@
+import { useEffect, useRef } from 'react'
+import { easing } from 'maath'
+import { useFrame, useThree } from '@react-three/fiber'
 import {
   Bloom,
-  DepthOfField,
   EffectComposer,
   Outline,
   ToneMapping,
   Vignette,
 } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
+import { ToneMappingMode, type OutlineEffect } from 'postprocessing'
 import type { Quality } from './quality'
+import { BEAT_S, color } from './tokens'
+
+const OUTLINE_STRENGTH = 2.2
+
+type EffectsProps = {
+  quality: Quality
+  hovering: boolean
+}
 
 /**
- * Camera-style finishing touches. Low quality drops the focus blur, which is
- * the most expensive one, and smooths edges with fewer samples.
+ * Camera-style finishing touches. Low quality smooths edges with fewer samples.
  */
-export default function Effects({ quality }: { quality: Quality }) {
-  const high = quality === 'high'
+export default function Effects({ quality, hovering }: EffectsProps) {
+  const outline = useRef<OutlineEffect>(null)
+  const invalidate = useThree((state) => state.invalidate)
+
+  useEffect(() => invalidate(), [hovering, invalidate])
+
+  // Fades the outline of the selected piece (see parts.tsx) in and out
+  useFrame((_, delta) => {
+    if (!outline.current) return
+    const target = hovering ? OUTLINE_STRENGTH : 0
+    const step = Math.min(delta, 1 / 20)
+    if (easing.damp(outline.current, 'edgeStrength', target, BEAT_S / 8, step)) invalidate()
+  })
+
   return (
     // Outline draws its own mask, so it needs autoClear off
-    <EffectComposer autoClear={false} multisampling={high ? 4 : 2}>
-      {high ? (
-        <DepthOfField target={[0, 1.75, -0.2]} focusRange={7} bokehScale={1.5} />
-      ) : null}
-      {/* Only highlights brighter than white glow, so the heads stay crisp */}
-      <Bloom luminanceThreshold={1.1} luminanceSmoothing={0.2} intensity={0.25} mipmapBlur />
-      {/* The hover glow around whichever piece is selected in parts.tsx */}
+    <EffectComposer autoClear={false} multisampling={quality === 'high' ? 4 : 2}>
+      {/* Only the cymbals can pass 1. See softenHighlights in materials.ts. */}
+      <Bloom luminanceThreshold={1} luminanceSmoothing={0.1} intensity={0.3} mipmapBlur />
       <Outline
-        visibleEdgeColor="#ffb668"
+        ref={outline}
+        visibleEdgeColor={color.brass}
         hiddenEdgeColor="#000000"
-        edgeStrength={3}
+        edgeStrength={0}
         blur
         xRay={false}
       />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette offset={0.3} darkness={0.55} />
+      {/* Linear shows the palette as chosen; filmic curves crush its shadows */}
+      <ToneMapping mode={ToneMappingMode.LINEAR} />
+      <Vignette offset={0.35} darkness={0.4} />
     </EffectComposer>
   )
 }
