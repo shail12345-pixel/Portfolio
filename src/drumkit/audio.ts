@@ -1,6 +1,9 @@
 import { PIECE_IDS, type PieceId } from './pieces'
 
-const samples = new Map<PieceId, AudioBuffer>()
+/** The crash is a secret, so it isn't one of the kit's pieces */
+export type SoundId = PieceId | 'crash'
+
+const samples = new Map<SoundId, AudioBuffer>()
 let preloadStarted = false
 let context: AudioContext | null = null
 let master: GainNode
@@ -63,7 +66,7 @@ export function setMuted(value: boolean) {
 }
 
 /** Every call builds new nodes, so fast repeated hits overlap naturally. */
-export function playSound(id: PieceId) {
+export function playSound(id: SoundId) {
   const ctx = unlockAudio()
   const sample = samples.get(id)
   if (sample) {
@@ -78,7 +81,7 @@ export function playSound(id: PieceId) {
 
 /* ---------- Synth fallbacks ---------- */
 
-const SYNTHS: Record<PieceId, (ctx: AudioContext) => void> = {
+const SYNTHS: Record<SoundId, (ctx: AudioContext) => void> = {
   kick: (ctx) => sineDrop(ctx, 150, 45, 0.45, 1),
   snare: (ctx) => {
     noiseBurst(ctx, 1500, 0.2, 0.6)
@@ -92,6 +95,10 @@ const SYNTHS: Record<PieceId, (ctx: AudioContext) => void> = {
   tom1: (ctx) => sineDrop(ctx, 260, 150, 0.35, 0.8),
   tom2: (ctx) => sineDrop(ctx, 200, 112, 0.42, 0.8),
   floortom: (ctx) => sineDrop(ctx, 135, 70, 0.6, 0.9),
+  crash: (ctx) => {
+    noiseBurst(ctx, 2600, 1.9, 0.4)
+    metalRing(ctx, 2.2, 0.06)
+  },
 }
 
 /** A gain node that starts at `volume` and fades out over `seconds`. */

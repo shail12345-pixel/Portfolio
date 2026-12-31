@@ -9,24 +9,29 @@ import { useLinger, useReducedMotion } from './hooks'
 import Kit, { type KitProps } from './Kit'
 import Label from './Label'
 import Lights from './Lights'
-import { OBJECT_IDS, type ObjectId } from './objects'
+import { OBJECTS, OBJECT_IDS, type ObjectId } from './objects'
+import type { PieceId } from './pieces'
 import { useQuality } from './quality'
 import Room from './Room'
 import Targets from './Targets'
 import { BEAT, color } from './tokens'
 
 type SceneProps = Omit<KitProps, 'outlined'> & {
-  /** The object with a glowing edge */
-  glowing: ObjectId | null
-  /** The object whose label shows what it opens */
-  expanded: ObjectId | null
+  /** The object with a glowing edge, or one drum when playing */
+  glowing: ObjectId | PieceId | null
+  aimed: ObjectId | null
+  /** See Room.tsx */
+  project: number
+  badgeLooks: number
   showLabels: boolean
   camera: CameraProps
 }
 
 export default function Scene({
   glowing,
-  expanded,
+  aimed,
+  project,
+  badgeLooks,
   showLabels,
   camera,
   ...kit
@@ -50,26 +55,32 @@ export default function Scene({
     >
       <color attach="background" args={[color.night]} />
       {/* Far surfaces settle at night, so no corner ever goes fully black */}
-      <fog attach="fog" args={[color.night, 8, 42]} />
+      <fog attach="fog" args={[color.night, 8, 40]} />
       <Targets ref={targets} />
       <CameraRig {...camera} targets={targets} totalHits={totalHits} />
-      <Lights quality={quality} totalHits={totalHits} />
+      <Lights quality={quality} totalHits={totalHits} crashes={kit.crashes} />
       {!reducedMotion && <Dust count={high ? 40 : 20} paused={camera.paused} />}
       <Selection>
-        <Room outlined={outlined} />
+        <Room outlined={outlined as ObjectId | null} project={project} badgeLooks={badgeLooks} />
         <Kit {...kit} outlined={outlined} />
         <Effects quality={quality} glowing={glowing !== null} />
       </Selection>
-      {OBJECT_IDS.map((id) => (
-        <Label
-          key={id}
-          id={id}
-          shown={showLabels && !(id === 'throne' && camera.seated)}
-          expanded={expanded === id}
-          targets={targets}
-          onUse={camera.onUse}
-        />
-      ))}
+      {OBJECT_IDS.map((id) => {
+        const { label } = OBJECTS[id]
+        return (
+          label && (
+            <Label
+              key={id}
+              id={id}
+              {...label}
+              shown={showLabels}
+              aimed={aimed === id}
+              targets={targets}
+              onUse={(used) => camera.onUse({ id: used })}
+            />
+          )
+        )
+      })}
     </Canvas>
   )
 }

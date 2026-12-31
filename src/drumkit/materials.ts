@@ -46,8 +46,8 @@ export const chrome = softenHighlights(
 export const castMetal = softenHighlights(
   new MeshStandardMaterial({
     color: color.charcoal,
-    metalness: 0.6,
-    roughness: 0.55,
+    metalness: 0.2,
+    roughness: 0.8,
   }),
 )
 
@@ -100,6 +100,20 @@ export const rubber = new MeshStandardMaterial({ color: color.night, roughness: 
 export const hickory = softenHighlights(
   new MeshStandardMaterial({ color: color.hickory, roughness: 0.6 }),
 )
+
+/* ---------- Furniture ---------- */
+
+const matte = (hex: string, roughness = 0.75, metalness = 0) =>
+  softenHighlights(new MeshStandardMaterial({ color: hex, roughness, metalness }))
+
+export const oak = matte(color.oak)
+export const darkPlastic = matte(color.charcoal, 0.6)
+export const fabric = matte(color.wallSlate, 0.95)
+export const maroon = matte(color.shell, 0.55)
+/** The laptop, and the robot's frame */
+export const aluminum = matte(color.chrome, 0.5, 0.35)
+/** Trophies. Duller than the cymbals, so it doesn't glow like them. */
+export const oldBrass = matte(color.brass, 0.4, 0.55)
 
 /**
  * Gives only the shiny materials strong reflections. Lighting the whole room

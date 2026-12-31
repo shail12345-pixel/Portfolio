@@ -1,7 +1,7 @@
 import { MathUtils, type Euler, type Vector3 } from 'three'
 import { DOOR, ROOM, THRONE } from './layout'
 import { MOVES } from './moves'
-import { SOLIDS } from './objects'
+import { BOX_SOLIDS, ROUND_SOLIDS } from './objects'
 import { BEAT_S } from './tokens'
 
 const FEET_PER_METER = 3.281
@@ -12,7 +12,7 @@ const EASE_WALK = 0.14
 /** The same for turning the head. Just enough to take out the jitter. */
 const EASE_LOOK = 0.045
 
-const BODY_RADIUS = 0.8
+const BODY_RADIUS = 0.65
 const BOB_HEIGHT = 0.05
 const LOOK_UP = MathUtils.degToRad(60)
 const LOOK_DOWN = MathUtils.degToRad(-65)
@@ -114,7 +114,14 @@ export class Walker {
     // Being pushed out sideways, rather than stopped, slides you around things.
     // Twice, because leaving one can mean entering its neighbor.
     for (let pass = 0; pass < 2; pass++) {
-      for (const [x, z, radius] of SOLIDS) {
+      for (const [x, z, halfX, halfZ] of BOX_SOLIDS) {
+        const overlapX = halfX + BODY_RADIUS - Math.abs(this.x - x)
+        const overlapZ = halfZ + BODY_RADIUS - Math.abs(this.z - z)
+        if (overlapX <= 0 || overlapZ <= 0) continue
+        if (overlapX < overlapZ) this.x += this.x < x ? -overlapX : overlapX
+        else this.z += this.z < z ? -overlapZ : overlapZ
+      }
+      for (const [x, z, radius] of ROUND_SOLIDS) {
         const away = { x: this.x - x, z: this.z - z }
         const distance = Math.hypot(away.x, away.z) || 0.001
         const overlap = radius + BODY_RADIUS - distance

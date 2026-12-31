@@ -13,13 +13,13 @@ export default function Targets({ ref }: { ref: Ref<Group> }) {
       {OBJECT_IDS.flatMap((id) =>
         OBJECTS[id].volumes.map((volume, i) =>
           'size' in volume ? (
-            <mesh key={id + i} name={id} position={volume.at} rotation-y={volume.turn ?? 0}>
+            <mesh key={id + i} name={id} userData={{ piece: volume.piece }} position={volume.at} rotation-y={volume.turn ?? 0}>
               <boxGeometry args={volume.size} />
             </mesh>
           ) : (
             <mesh
               key={id + i}
-              name={id}
+              name={id} userData={{ piece: volume.piece }}
               position={volume.at}
               rotation-x={volume.onSide ? Math.PI / 2 : 0}
             >

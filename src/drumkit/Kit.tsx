@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
+import Crash from './Crash'
 import { castMetal, hickory } from './materials'
 import type { ObjectId } from './objects'
 import type { PieceId } from './pieces'
@@ -7,10 +8,13 @@ import { Cymbal, Drum, Foot, HiHat, Rod, Stand, type Vec3 } from './parts'
 import { color } from './tokens'
 
 export type KitProps = {
+  /** Times the hidden crash has been hit. It isn't there until the first. */
+  crashes: number
+  onCrash: () => void
   /** How many times each piece has been hit. A change starts its animation. */
   hits: Record<PieceId, number>
-  /** The piece with a glowing edge */
-  outlined: ObjectId | null
+  /** The piece with a glowing edge, or the whole kit */
+  outlined: ObjectId | PieceId | null
   /** False on foot, where a click means something else. See CameraRig.tsx. */
   playable: boolean
   onHit: (id: PieceId) => void
@@ -27,13 +31,18 @@ const RIDE_SWING = { swingsPerBeat: 1, settleBeats: 4 }
  */
 export default function Kit({
   hits,
+  crashes,
+  onCrash,
   outlined,
   playable,
   onHit,
   onHover,
   onUnhover,
 }: KitProps) {
-  const state = (id: PieceId) => ({ hits: hits[id], highlighted: outlined === id })
+  const state = (id: PieceId) => ({
+    hits: hits[id],
+    highlighted: outlined === id || outlined === 'kit',
+  })
 
   /** Makes everything inside it count as one clickable piece */
   const piece = (id: PieceId, position: Vec3, children: ReactNode) => (
@@ -154,6 +163,8 @@ export default function Kit({
           </group>
         </>,
       )}
+
+      {crashes > 0 && <Crash hits={crashes} onHit={onCrash} />}
     </group>
   )
 }

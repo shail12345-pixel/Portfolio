@@ -13,7 +13,7 @@ type Piece = {
   key: string
 }
 
-/** What's needed to play the kit. See objects.ts for what each piece opens. */
+/** What's needed to play the kit. */
 export const PIECES: Record<PieceId, Piece> = {
   kick: { name: 'Kick', key: ' ' },
   hihat: { name: 'Hi-hat', key: 'a' },

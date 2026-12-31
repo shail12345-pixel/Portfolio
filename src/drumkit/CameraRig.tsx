@@ -13,7 +13,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useReducedMotion } from './hooks'
 import { THRONE } from './layout'
 import { isMoveKey } from './moves'
-import { OBJECTS, type ObjectId } from './objects'
+import { OBJECTS, type ObjectId, type Target } from './objects'
 import { unlockPointer } from './pointerLock'
 import { Spring } from './springs'
 import { BEAT_S } from './tokens'
@@ -28,8 +28,8 @@ export type CameraProps = {
   /** Freezes everything, for the pause menu */
   paused: boolean
   /** The reticle moved on to something else, or off everything */
-  onAim: (id: ObjectId | null) => void
-  onUse: (id: ObjectId) => void
+  onAim: (target: Target | null) => void
+  onUse: (target: Target) => void
   onNearThrone: (near: boolean) => void
   /** A click on the scene that should start mouse-look */
   onLookClick: () => void
@@ -53,8 +53,11 @@ const TOUCH_LOOK_SPEED = 0.0045
 /** Moving further than this makes a press a drag instead of a click */
 const CLICK_SLOP = 6
 
-/** From the doorway towards the throne */
-const KIT_LOOK = { yaw: -0.31, pitch: -0.16 }
+/** From the doorway, between the kit and the desk */
+const KIT_LOOK = { yaw: -0.5, pitch: -0.17 }
+
+/** Any further from the kit and the camera would be behind the wall */
+const FARTHEST_SHOT = 9.4
 
 const CENTER = new Vector2(0, 0)
 
@@ -63,23 +66,24 @@ function planViews(width: number, height: number) {
   const aspect = width / height
   const portrait = aspect < 1
   // Narrow screens need a wider lens and a seat further back to fit the kit
-  const seatFov = portrait ? 74 : 51
+  const seatFov = portrait ? 86 : 51
   const tilt = degrees(portrait ? 24 : 22.5)
   const halfWidthPerUnit = Math.tan(degrees(seatFov / 2)) * aspect
-  const seatDistance = Math.max(6.5, KIT_HALF_WIDTH / halfWidthPerUnit)
+  // But no further than the wall behind it
+  const seatDistance = MathUtils.clamp(KIT_HALF_WIDTH / halfWidthPerUnit, 6.5, 10)
 
   // Where the middle of the free space is, once the info card is open. The card
   // is in the left corner, or along the bottom of narrow windows: see .dk-card.
   const cardBelow = width < 768
-  const focusFov = 45
+  const focusFov = portrait ? 62 : 45
   const upwards = Math.tan(degrees(focusFov / 2))
-  const free = cardBelow ? { x: 0, y: 0.45 } : { x: Math.min(0.5, 424 / width), y: 0 }
+  const free = cardBelow ? { x: 0, y: 0.4 } : { x: Math.min(0.5, 424 / width), y: 0 }
 
   return {
     seatFov,
     standFov: portrait ? 74 : 62,
     focusFov,
-    focusScale: Math.max(1, 0.75 / aspect),
+    focusScale: Math.max(1, 0.66 / aspect),
     focusTurn: {
       yaw: Math.atan(free.x * upwards * aspect),
       pitch: -Math.atan(free.y * upwards),
@@ -89,7 +93,7 @@ function planViews(width: number, height: number) {
         .setFromSphericalCoords(seatDistance, Math.PI / 2 - tilt - pitch, yaw)
         .add(LOOK_AT),
     // The start screen's title is beside the kit, or below it on phones
-    startLook: portrait ? { yaw: -0.26, pitch: -0.42 } : { yaw: 0.06, pitch: -0.1 },
+    startLook: portrait ? { yaw: -0.4, pitch: -0.62 } : { yaw: -0.3, pitch: -0.12 },
   }
 }
 
@@ -128,14 +132,16 @@ export default function CameraRig(props: RigProps) {
   const seatAim = useSeatAim(seated && !focus && !paused, reducedMotion)
 
   const glide = useRef({ from: new PerspectiveCamera(), progress: 1, place: '' })
-  const aimedAt = useRef<ObjectId | null>(null)
+  const aimedAt = useRef<Target | null>(null)
   const wasNear = useRef(false)
 
-  function pickObject(point: Vector2) {
+  function pickObject(point: Vector2): Target | null {
     if (!targets.current) return null
     raycaster.setFromCamera(point, get().camera)
     const [nearest] = raycaster.intersectObject(targets.current)
-    return nearest ? (nearest.object.name as ObjectId) : null
+    if (!nearest) return null
+    const { name, userData } = nearest.object
+    return { id: name as ObjectId, piece: userData.piece }
   }
 
   /** Points the camera from wherever it currently belongs */
@@ -167,7 +173,8 @@ export default function CameraRig(props: RigProps) {
   /** Works out what the reticle is on, and tells the page if that changed */
   function checkSurroundings() {
     const aimed = pickObject(CENTER)
-    if (aimed !== aimedAt.current) {
+    const last = aimedAt.current
+    if (aimed?.id !== last?.id || aimed?.piece !== last?.piece) {
       aimedAt.current = aimed
       onAim(aimed)
     }
@@ -391,7 +398,7 @@ function viewObject(camera: PerspectiveCamera, id: ObjectId, views: Views) {
   if (!shot) return
   camera.position
     .set(...shot.from)
-    .setLength(shot.distance * views.focusScale)
+    .setLength(Math.min(shot.distance * views.focusScale, FARTHEST_SHOT))
     .add(scratchVector.set(...shot.target))
   camera.lookAt(scratchVector)
   // Then looks slightly past it, to leave room for the info card

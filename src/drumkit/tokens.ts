@@ -17,7 +17,9 @@ export const color = {
 
   // Supporting materials, only used in the scene
   charcoal: '#222427',
-  floor: '#2A2826',
+  floor: '#7A5236',
+  oak: '#8F6540',
+  sky: '#22364F',
   drumHead: '#D9D6CE',
   blackHead: '#0B0C0D',
   hickory: '#B98F5C',

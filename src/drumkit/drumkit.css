@@ -219,6 +219,18 @@
   pointer-events: none;
 }
 
+.dk-found {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  z-index: 7;
+  translate: -50% 0;
+  font-size: var(--text-medium);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* Sitting down and standing up: a key prompt that's also a button */
 .dk-prompt {
   position: absolute;
@@ -380,11 +392,14 @@
 
 .dk-label-more {
   display: grid;
+  flex: none;
   grid-template-columns: 0fr;
   transition: grid-template-columns calc(var(--beat) / 2) var(--ease);
 }
 
 .dk-label-more > span {
+  /* Room for the last letter, which rounding can otherwise shave off */
+  padding-right: 1px;
   overflow: hidden;
   white-space: pre;
 }
@@ -461,29 +476,85 @@
 }
 
 .dk-facts dt,
-.dk-projects h3 span,
-.dk-tech {
+.dk-card h3 span,
+.dk-tech,
+.dk-flip span {
   color: var(--quiet);
 }
 
-.dk-projects {
-  list-style: none;
-  font-size: var(--text-small);
-}
-
-.dk-projects li {
-  margin-bottom: 16px;
-}
-
-.dk-projects h3 {
+.dk-card h3 {
   font-size: var(--text-body);
   font-weight: 700;
 }
 
-.dk-projects h3 span {
+.dk-card h3 span {
   margin-left: 6px;
   font-size: var(--text-small);
   font-weight: 400;
+}
+
+.dk-entries {
+  list-style: none;
+}
+
+.dk-entries li {
+  margin-bottom: 14px;
+}
+
+.dk-entries p,
+.dk-project {
+  font-size: var(--text-small);
+}
+
+.dk .dk-project-list {
+  margin: -4px 0 4px;
+  list-style: none;
+}
+
+.dk .dk-project-list .dk-item {
+  padding-block: 5px;
+}
+
+.dk .dk-project-list .dk-item[data-current]::before {
+  scale: 1 1;
+}
+
+.dk-tech {
+  margin-top: 6px;
+}
+
+.dk-flip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px -4px;
+  font-size: var(--text-small);
+}
+
+.dk .dk-flip button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 3px;
+  transition: background-color calc(var(--beat) / 4) var(--ease);
+}
+
+.dk .dk-flip button:hover {
+  background: color-mix(in srgb, var(--paper) 12%, transparent);
+}
+
+.dk .dk-flip button:focus-visible {
+  outline-offset: -4px;
+}
+
+.dk-flip svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dk-flip span {
+  margin-left: 8px;
 }
 
 .dk-skills {
@@ -497,6 +568,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.dk-skills span {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
 }
 
 .dk .dk-back {

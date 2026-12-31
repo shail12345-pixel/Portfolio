@@ -20,7 +20,6 @@ export function useSection() {
     const sync = () =>
       setOpen((current) => {
         const next = fromAddress()
-        // The same section may be open on another of its drums
         return next?.section === current?.section ? current : next
       })
     // Covers back, forward, and editing the address by hand
@@ -28,13 +27,13 @@ export function useSection() {
     return () => window.removeEventListener('popstate', sync)
   }, [])
 
-  const openSection = useCallback((section: SectionId, object?: ObjectId) => {
+  const openSection = useCallback((section: SectionId) => {
     const { pathname, search, hash } = window.location
     const address = `${pathname}${search}#${section}`
     // One step of history for the whole visit to the cards, however many they see
     if (sectionFromHash(hash)) window.history.replaceState(window.history.state, '', address)
     else window.history.pushState({ openedHere: true }, '', address)
-    setOpen({ section, object: object ?? SECTIONS[section].object })
+    setOpen({ section, object: SECTIONS[section].object })
   }, [])
 
   const closeSection = useCallback(() => {

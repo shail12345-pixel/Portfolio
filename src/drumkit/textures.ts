@@ -1,4 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
+import { color } from './tokens'
 
 function draw(
   width: number,
@@ -64,9 +65,9 @@ wallShade.colorSpace = SRGBColorSpace
 
 /** Floorboards, barely darker or lighter than each other */
 export const floorboards = draw(1024, 1024, (ctx) => {
-  const board = 1024 / 32
-  for (let i = 0; i < 32; i++) {
-    const value = 205 + Math.random() * 50
+  const board = 1024 / 22
+  for (let i = 0; i < 22; i++) {
+    const value = 185 + Math.random() * 70
     ctx.fillStyle = `rgb(${value} ${value} ${value})`
     ctx.fillRect(i * board, 0, board, 1024)
     ctx.fillStyle = '#6a6a6a'
@@ -89,6 +90,24 @@ export const windowPanes = draw(256, 256, (ctx) => {
   }
 })
 windowPanes.colorSpace = SRGBColorSpace
+
+/** Outside the window: a dark sky, a little lighter towards the ground */
+export const nightSky = draw(512, 416, (ctx) => {
+  const sky = ctx.createLinearGradient(0, 0, 0, 416)
+  sky.addColorStop(0, color.night)
+  sky.addColorStop(1, color.sky)
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, 512, 416)
+  ctx.fillStyle = color.windowLight
+  for (let i = 0; i < 45; i++) {
+    ctx.globalAlpha = 0.25 + Math.random() * 0.5
+    const size = 0.6 + Math.random() * 1.1
+    ctx.beginPath()
+    ctx.arc(Math.random() * 512, Math.random() * 300, size, 0, Math.PI * 2)
+    ctx.fill()
+  }
+})
+nightSky.colorSpace = SRGBColorSpace
 
 /** A soft round speck */
 export const softDot = draw(64, 64, (ctx) => {

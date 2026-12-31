@@ -1,7 +1,7 @@
 // Shown on the classic site and on the cards in the drum room
 
 export const BIO = [
-  "I'm a sophomore at Morris Hills High School in New Jersey, and I like building things people actually use. Most of what I'm into sits where computer science, cybersecurity, and economics meet.",
+  "I'm a high school student in New Jersey, and I like building things people actually use. Most of what I'm into sits where computer science, cybersecurity, and economics meet.",
   "I code in Java, C++, and Python, and I've built web apps with React and TypeScript. I care about design too. If a tool is ugly or confusing, nobody uses it, no matter how good the code is.",
   'Off the screen, I ski, play drums, and travel whenever I get the chance.',
   "If you're building something interesting, I'd love to hear about it.",
@@ -9,7 +9,6 @@ export const BIO = [
 
 export const FACTS = [
   ['Based in', 'New Jersey'],
-  ['School', 'Morris Hills HS, Class of 2029'],
   ['Currently', 'CyberPatriot season + building this site'],
   ['Open to', 'Summer programs, research, internships'],
 ]

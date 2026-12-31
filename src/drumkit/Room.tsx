@@ -1,20 +1,42 @@
-import { ExtrudeGeometry, MeshLambertMaterial, Path, Shape, ShapeGeometry } from 'three'
+import {
+  ExtrudeGeometry,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Path,
+  Shape,
+  ShapeGeometry,
+} from 'three'
 import { Select } from '@react-three/postprocessing'
-import { DOOR, FRAME, LAMP, ROOM, THRONE } from './layout'
+import Awards from './Awards'
+import Badges from './Badges'
+import Desk from './Desk'
+import { DOOR, LAMP, ROOM, THRONE, WINDOW } from './layout'
 import { chrome, rubber } from './materials'
 import type { ObjectId } from './objects'
 import { Rod, Foot, type Vec3 } from './parts'
-import { floorboards, rugGrain, wallShade } from './textures'
+import { floorboards, nightSky, rugGrain, wallShade } from './textures'
 import { color } from './tokens'
 
-/** The object with a glowing edge gets `outlined`, as the drums do in Kit.tsx */
-export default function Room({ outlined }: { outlined: ObjectId | null }) {
+type RoomProps = {
+  /** The object with a glowing edge, as the drums have in Kit.tsx */
+  outlined: ObjectId | null
+  /** The project on the monitor */
+  project: number
+  /** Goes up each time someone looks at the badges, which makes them sway */
+  badgeLooks: number
+}
+
+export default function Room({ outlined, project, badgeLooks }: RoomProps) {
   return (
     <group>
       <Shell />
+      <Window />
       <Rug />
-      <Select enabled={outlined === 'frame'}>
-        <PictureFrame />
+      <Lamp />
+      <Desk outlined={outlined} project={project} />
+      <Awards outlined={outlined} />
+      <Select enabled={outlined === 'badges'}>
+        <Badges looks={badgeLooks} />
       </Select>
       <Doorway />
       <Select enabled={outlined === 'door'}>
@@ -23,7 +45,6 @@ export default function Room({ outlined }: { outlined: ObjectId | null }) {
       <Select enabled={outlined === 'throne'}>
         <Throne />
       </Select>
-      <Lamp />
     </group>
   )
 }
@@ -114,28 +135,35 @@ const doorLeaf = new MeshLambertMaterial({
   emissive: color.hickory,
   emissiveIntensity: 0.05,
 })
-const frameWood = new MeshLambertMaterial({ color: color.hickory })
+const glass = new MeshBasicMaterial({ map: nightSky, fog: false })
+const paintedWood = new MeshLambertMaterial({
+  color: color.chrome,
+  emissive: color.windowLight,
+  emissiveIntensity: 0.05,
+})
 
-/** Empty for now. It hangs in view of the throne. */
-function PictureFrame() {
-  const { x, y, width, height } = FRAME
-  const border = 0.12
+/** Behind the kit. The light through it is in Lights.tsx. */
+function Window() {
+  const { x, y, width, height } = WINDOW
+  const bar = 0.14
   return (
-    <group name="picture-frame" position={[x, y, ROOM.back + 0.06]}>
-      <mesh>
+    <group position={[x, y, ROOM.back]}>
+      <mesh position-z={0.02} material={glass}>
         <planeGeometry args={[width, height]} />
-        <meshLambertMaterial color={color.charcoal} />
       </mesh>
-      {[-1, 1].map((side) => (
+      {[-1, 0, 1].map((side) => (
         <group key={side}>
-          <mesh position={[(side * width) / 2, 0, 0.04]} material={frameWood}>
-            <boxGeometry args={[border, height + border, 0.14]} />
+          <mesh position={[(side * width) / 2, 0, 0.07]} material={paintedWood}>
+            <boxGeometry args={[side ? bar * 1.4 : bar * 0.8, height, side ? 0.2 : 0.1]} />
           </mesh>
-          <mesh position={[0, (side * height) / 2, 0.04]} material={frameWood}>
-            <boxGeometry args={[width + border, border, 0.14]} />
+          <mesh position={[0, (side * height) / 2, 0.07]} material={paintedWood}>
+            <boxGeometry args={[width + bar * 1.4, side ? bar * 1.4 : bar * 0.8, side ? 0.2 : 0.1]} />
           </mesh>
         </group>
       ))}
+      <mesh position={[0, -height / 2 - 0.12, 0.2]} material={paintedWood}>
+        <boxGeometry args={[width + 0.7, 0.1, 0.5]} />
+      </mesh>
     </group>
   )
 }
@@ -163,12 +191,12 @@ function Doorway() {
   return (
     <group position={[x, 0, ROOM.front]}>
       {[-1, 1].map((direction) => (
-        <mesh key={direction} position={[direction * (side + 7), 5, 0]} material={nearWall}>
-          <boxGeometry args={[14, 10, 0.5]} />
+        <mesh key={direction} position={[direction * (side + 6), ROOM.height / 2, 0]} material={nearWall}>
+          <boxGeometry args={[12, ROOM.height, 0.5]} />
         </mesh>
       ))}
-      <mesh position={[0, height + 1.2, 0]} material={nearWall}>
-        <boxGeometry args={[width, 2.4, 0.5]} />
+      <mesh position={[0, (height + ROOM.height) / 2, 0]} material={nearWall}>
+        <boxGeometry args={[width, ROOM.height - height, 0.5]} />
       </mesh>
     </group>
   )
@@ -230,8 +258,8 @@ function Throne() {
 
 /* ---------- Rug ---------- */
 
-const RUG_WIDTH = 9
-const RUG_DEPTH = 6.8
+const RUG_WIDTH = 8.2
+const RUG_DEPTH = 7
 
 /** Traces a rounded rectangle, pulled in from the rug's edge by `inset` */
 function traceRug<T extends Path>(path: T, inset: number): T {
@@ -263,7 +291,7 @@ const trimGeometry = new ShapeGeometry(trimShape)
 
 function Rug() {
   return (
-    <group position={[0, -0.05, -0.35]} rotation-x={-Math.PI / 2}>
+    <group position={[0, -0.05, 0.1]} rotation-x={-Math.PI / 2}>
       <mesh geometry={rugGeometry} receiveShadow>
         <meshLambertMaterial
           color={color.charcoal}
